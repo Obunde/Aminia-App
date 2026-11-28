@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aminia_dev_pass}
       POSTGRES_DB: ${POSTGRES_DB:-aminia_settlement}
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - aminia_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -44,14 +44,17 @@ services:
     environment:
       RPC_URL: ${SOLANA_RPC_URL:-https://api.devnet.solana.com}
       KORA_PRIVATE_KEY: ${KORA_FEE_PAYER_SECRET:-}
+      KORA_API_KEY: ${KORA_API_KEY} 
       KORA_PORT: "8080"
       REDIS_URL: "redis://redis:6379"
       RUST_LOG: "info"
     ports:
-      - "8080:8080"
+      - "8081:8080"
     volumes:
       - ./packages/backend/kora.toml:/app/kora.toml:ro
-    command: ["rpc", "--config", "/app/kora.toml"]
+      - ./packages/backend/signers.toml:/app/signers.toml:ro
+      
+    command: ["kora", "--config", "/app/kora.toml", "rpc", "start", "--signers-config", "/app/signers.toml"]
 
 volumes:
   aminia_pgdata:

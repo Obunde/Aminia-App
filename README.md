@@ -1,6 +1,6 @@
-# AMINIA — Solana Agricultural Settlement & Escrow Service
+# AMINIA — General-Purpose Escrow & Payment Settlement Platform
 
-**AMINIA** is a standalone Solana-based settlement and direct two-party escrow platform with mutual confirmation, integrated with **Pretium** for KES ↔ USDC (M-Pesa STK Push and B2C payouts) and **Kora** for gasless/fee-abstracted Solana transactions—keeping blockchain keys, gas fees, and token mechanics invisible to farmers and buyers.
+**AMINIA** is a general-purpose escrow and payment settlement platform designed to bring trust, accountability, and fairness to online commerce—covering physical goods, freelance and digital services, and peer-to-peer transactions. It integrates **Pretium** for KES ↔ USDC (M-Pesa STK Push and B2C payouts) and **Kora** for gasless/fee-abstracted Solana transactions while keeping blockchain keys, gas fees, and token mechanics invisible to buyers and sellers.
 
 ---
 
@@ -11,8 +11,8 @@
 ├── packages/
 │   ├── contracts/          # Rust + Anchor Solana program (`aminia_escrow`)
 │   ├── backend/            # Fastify + TypeScript + Prisma + BullMQ + @solana/kit
-│   └── frontend/           # Next.js App Router Admin Operations Console
-├── docker-compose.yml      # PostgreSQL 16, Redis 7, and Kora RPC node
+│   └── frontend/           # Next.js App Router Buyer, Seller, Auth & Admin Portals
+├── docker-compose.yml      # PostgreSQL 16, Redis 7, Kora RPC, Backend, Worker, and Frontend
 ├── .env.example            # Shared environment variables template
 └── package.json            # npm workspaces configuration
 ```
@@ -21,13 +21,13 @@
 
 ## Settlement Lifecycle
 
-1. **Trade Creation (`POST /v1/escrows`)**: Backend derives deterministic custodial keys, computes `agreement_hash`, persists the escrow, and triggers Pretium M-Pesa STK Push to the buyer's phone.
+1. **Order Creation (`POST /v1/escrows`)**: Backend derives deterministic custodial keys, computes `agreement_hash`, persists the escrow, and triggers Pretium M-Pesa STK Push to the buyer's phone.
 2. **Funds Locked (`POST /v1/webhooks/pretium/onramp-success`)**: Pretium verifies M-Pesa collection via HMAC-SHA256 webhook. Treasury transfers 6-decimal USDC into the `token_reserves` PDA via Kora gasless relay (`initialize_escrow`).
-3. **Goods Released (`POST /v1/escrows/:id/seller-release`)**: Seller confirms produce dispatch. On-chain status moves to `GoodsReleased`.
-4. **Mutual Confirmation (`POST /v1/escrows/:id/buyer-confirm`)**: Buyer confirms receipt (`buyer_confirm_receipt`), releasing USDC from `token_reserves` PDA back to Treasury and triggering Pretium M-Pesa B2C payout to the seller.
+3. **Delivery / Handover Marked (`POST /v1/escrows/:id/seller-release`)**: Seller or service provider confirms goods dispatch or deliverable handover. On-chain status moves to `GoodsReleased`.
+4. **Mutual Confirmation (`POST /v1/escrows/:id/buyer-confirm`)**: Buyer confirms receipt or service completion (`buyer_confirm_receipt`), releasing USDC from `token_reserves` PDA back to Treasury and triggering Pretium M-Pesa B2C payout to the seller.
 5. **Timeouts & Disputes**:
    - **Auto-Release (`force_release`) / Refund (`cancel_escrow`)**: Enforced by BullMQ timeout workers when `Clock::slot >= timeout_slot`.
-   - **Dispute Resolution (`mark_disputed` / `resolve_dispute`)**: Operators review evidence in the Admin Operations Console and settle funds on-chain to either seller or buyer with automated M-Pesa payout.
+   - **Dispute Resolution (`mark_disputed` / `resolve_dispute`)**: Operators review transaction evidence in the Admin Operations Console and settle funds on-chain to either seller or buyer with automated M-Pesa payout.
 
 ---
 

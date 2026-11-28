@@ -15,7 +15,8 @@ export async function enforceIdempotency(
     });
   }
 
-  const key = `${request.method}:${request.routeOptions.url}:${idempotencyKey.trim()}`;
+  const routePath = request.routeOptions.url ?? request.url;
+  const key = `${request.method}:${routePath}:${idempotencyKey.trim()}`;
   const requestHash = sha256Hex(JSON.stringify(request.body ?? {}));
 
   const existing = await prisma.idempotencyRecord.findUnique({ where: { key } });
@@ -43,7 +44,7 @@ export async function enforceIdempotency(
     create: {
       key,
       method: request.method,
-      path: request.routeOptions.url,
+      path: routePath,
       requestHash,
       lockedUntil: new Date(Date.now() + LOCK_TTL_MS),
     },

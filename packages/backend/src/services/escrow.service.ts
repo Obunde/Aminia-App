@@ -10,10 +10,14 @@ import { SolanaTransactionService } from "./solana-tx.service.js";
 
 export interface CreateEscrowInput {
   tradeReference: string;
-  commodity: string;
-  quantityKg: number;
+  category?: string;
+  itemTitle: string;
+  quantity: number;
   buyerPhone: string;
   sellerPhone: string;
+  sellerEmail?: string;
+  buyerUserId?: string;
+  sellerUserId?: string;
   amountKes: number;
   exchangeRate?: number;
 }
@@ -44,6 +48,27 @@ export class EscrowService {
     const exchangeRate = input.exchangeRate ?? 129.5;
     const amountUsdcMicro = kesToUsdcMicro(input.amountKes, exchangeRate);
 
+    const sellerPhoneHash = sha256Hex(sellerMsisdn);
+    const buyerPhoneHash = sha256Hex(buyerMsisdn);
+
+    let resolvedSellerUserId = input.sellerUserId ?? null;
+    if (!resolvedSellerUserId && input.sellerEmail) {
+      const sellerUser = await prisma.user.findUnique({
+        where: { email: input.sellerEmail.trim().toLowerCase() },
+      });
+      if (sellerUser && sellerUser.role === "SELLER") {
+        resolvedSellerUserId = sellerUser.id;
+      }
+    }
+    if (!resolvedSellerUserId) {
+      const sellerByPhone = await prisma.user.findFirst({
+        where: { phoneHash: sellerPhoneHash, role: "SELLER" },
+      });
+      if (sellerByPhone) {
+        resolvedSellerUserId = sellerByPhone.id;
+      }
+    }
+
     const [buyerAccount, sellerAccount] = await Promise.all([
       this.custodial.getOrCreateCustodialAccount({
         role: CustodialRole.BUYER,
@@ -55,12 +80,14 @@ export class EscrowService {
       }),
     ]);
 
+    const category = input.category?.trim() || "PHYSICAL_GOODS";
     const agreement = computeAgreementHash({
       tradeReference: input.tradeReference,
       buyerExternalRef: buyerAccount.externalRef,
       sellerExternalRef: sellerAccount.externalRef,
-      commodity: input.commodity,
-      quantityKg: input.quantityKg,
+      category,
+      itemTitle: input.itemTitle,
+      quantity: input.quantity,
       amountUsdcMicro,
     });
 
@@ -71,15 +98,18 @@ export class EscrowService {
     const escrow = await prisma.escrow.create({
       data: {
         tradeReference: input.tradeReference,
-        commodity: input.commodity,
-        quantityKg: input.quantityKg,
+        category,
+        itemTitle: input.itemTitle,
+        quantity: input.quantity,
         agreementHash: agreement.hex,
+        buyerUserId: input.buyerUserId ?? null,
+        sellerUserId: resolvedSellerUserId,
         buyerCustodialId: buyerAccount.id,
         sellerCustodialId: sellerAccount.id,
         buyerPhoneMasked: maskMsisdn(buyerMsisdn),
         sellerPhoneMasked: maskMsisdn(sellerMsisdn),
-        buyerPhoneHash: sha256Hex(buyerMsisdn),
-        sellerPhoneHash: sha256Hex(sellerMsisdn),
+        buyerPhoneHash,
+        sellerPhoneHash,
         amountKes: input.amountKes.toFixed(2),
         amountUsdcMicro,
         exchangeRate: exchangeRate.toFixed(4),
@@ -321,7 +351,7 @@ export class EscrowService {
           escrowId: escrow.id,
           eventType: TraceEventType.GOODS_RELEASED,
           actorRole: "SELLER",
-          summary: `Seller dispatched ${escrow.quantityKg} kg of ${escrow.commodity}; confirmation window open until slot ${newTimeoutSlot}.`,
+          summary: `Seller marked ${escrow.itemTitle} (${escrow.quantity} unit${escrow.quantity === 1 ? "" : "s"}) as delivered; buyer confirmation window open until slot ${newTimeoutSlot}.`,
           metadata: { signature: receipt.signature },
         },
       });
@@ -738,6 +768,32 @@ export class EscrowService {
   async listEscrows(status?: EscrowStatus) {
     return prisma.escrow.findMany({
       where: status ? { status } : undefined,
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      include: {
+        fiatTransactions: { orderBy: { createdAt: "desc" } },
+        transactions: { orderBy: { createdAt: "desc" } },
+        traceLogs: { orderBy: { createdAt: "desc" } },
+      },
+    });
+  }
+
+  async listEscrowsForActor(params: {
+    role: "ADMIN" | "BUYER" | "SELLER" | "SYSTEM";
+    userId: string;
+    status?: EscrowStatus;
+  }) {
+    const where =
+      params.role === "BUYER"
+        ? { buyerUserId: params.userId, ...(params.status ? { status: params.status } : {}) }
+        : params.role === "SELLER"
+          ? { sellerUserId: params.userId, ...(params.status ? { status: params.status } : {}) }
+          : params.status
+            ? { status: params.status }
+            : undefined;
+
+    return prisma.escrow.findMany({
+      where,
       orderBy: { createdAt: "desc" },
       take: 100,
       include: {

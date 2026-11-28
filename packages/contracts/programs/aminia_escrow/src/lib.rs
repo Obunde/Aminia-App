@@ -76,7 +76,7 @@ pub mod aminia_escrow {
         Ok(())
     }
 
-    /// Seller marks agricultural goods as dispatched/released.
+    /// Seller or service provider marks goods or deliverables as handed over/released.
     /// Optionally sets a fresh confirmation window (`grace_slots`) from the current slot.
     pub fn seller_release_goods(
         ctx: Context<SellerReleaseGoods>,

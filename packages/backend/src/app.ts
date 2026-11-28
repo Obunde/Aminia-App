@@ -4,8 +4,10 @@ import Fastify from "fastify";
 import { ZodError } from "zod";
 import { PretiumAdapter } from "./adapters/fiat-bridge.js";
 import { getEnv } from "./config/env.js";
+import { registerAuthRoutes } from "./routes/auth.routes.js";
 import { registerEscrowRoutes } from "./routes/escrows.routes.js";
 import { registerWebhookRoutes } from "./routes/webhooks.routes.js";
+import { AuthService } from "./services/auth.service.js";
 import { EscrowService } from "./services/escrow.service.js";
 
 export async function buildApp() {
@@ -18,7 +20,7 @@ export async function buildApp() {
   await app.register(cors, {
     origin: env.ALLOWED_ORIGINS.split(",").map((o) => o.trim()),
     methods: ["GET", "POST", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Idempotency-Key"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Idempotency-Key", "X-Admin-Token"],
   });
 
   // Preserve exact raw bytes for Pretium HMAC-SHA256 webhook signature verification
@@ -38,9 +40,11 @@ export async function buildApp() {
 
   app.get("/health", async () => ({ status: "ok", service: "aminia-settlement-service" }));
 
+  const authService = new AuthService();
   const pretiumAdapter = new PretiumAdapter();
   const escrowService = new EscrowService({ fiatBridge: pretiumAdapter });
 
+  await registerAuthRoutes(app, authService);
   await registerEscrowRoutes(app, escrowService);
   await registerWebhookRoutes(app, escrowService, pretiumAdapter);
 

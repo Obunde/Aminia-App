@@ -12,19 +12,21 @@ test("MSISDN normalization and masking hides PII safely", () => {
 
 test("Agreement hash is deterministic for canonical trade parameters", () => {
   const a = computeAgreementHash({
-    tradeReference: "TRD-2026-8841",
+    tradeReference: "ORD-2026-8841",
     buyerExternalRef: "buyer:abc",
     sellerExternalRef: "seller:xyz",
-    commodity: "White Maize Grade 1",
-    quantityKg: 1500,
+    category: "DIGITAL_SERVICE",
+    itemTitle: "UI/UX Design & Frontend Milestone 1",
+    quantity: 1,
     amountUsdcMicro: 650_000_000n,
   });
   const b = computeAgreementHash({
-    tradeReference: "TRD-2026-8841",
+    tradeReference: "ORD-2026-8841",
     buyerExternalRef: "buyer:abc",
     sellerExternalRef: "seller:xyz",
-    commodity: "  white maize grade 1 ",
-    quantityKg: 1500,
+    category: "DIGITAL_SERVICE",
+    itemTitle: "  ui/ux design & frontend milestone 1 ",
+    quantity: 1,
     amountUsdcMicro: 650_000_000n,
   });
   assert.equal(a.hex, b.hex);

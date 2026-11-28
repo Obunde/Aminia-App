@@ -55,11 +55,14 @@ export interface TraceLog {
   createdAt: string;
 }
 
+export type EscrowCategory = "PHYSICAL_GOODS" | "DIGITAL_SERVICE" | "PEER_TO_PEER";
+
 export interface EscrowItem {
   id: string;
   tradeReference: string;
-  commodity: string;
-  quantityKg: number;
+  category: EscrowCategory;
+  itemTitle: string;
+  quantity: number;
   buyerLabel: string;
   sellerLabel: string;
   buyerPhoneMasked: string;

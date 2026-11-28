@@ -5,7 +5,7 @@ import { decryptKeyMaterial, encryptKeyMaterial, sha256Hex } from "../lib/crypto
 import { prisma } from "../lib/prisma.js";
 
 /**
- * Manages invisible custodial Solana accounts for farmers and buyers.
+ * Manages invisible custodial Solana accounts for buyers and sellers.
  * Private keys are AES-256-GCM encrypted at rest using CUSTODIAL_ENCRYPTION_KEY.
  */
 export class CustodialAccountService {

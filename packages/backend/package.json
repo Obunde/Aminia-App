@@ -11,8 +11,12 @@
     "start:worker": "node dist/workers/index.js",
     "lint": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev"
+    "prisma:generate": "node prisma/run-prisma.mjs generate",
+    "prisma:migrate": "node prisma/run-prisma.mjs migrate dev",
+    "prisma:seed": "tsx prisma/seed.ts"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.1",

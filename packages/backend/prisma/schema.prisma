@@ -7,6 +7,12 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum UserRole {
+  ADMIN
+  BUYER
+  SELLER
+}
+
 enum EscrowStatus {
   PENDING_FUNDING
   INITIALIZED
@@ -54,6 +60,26 @@ enum TraceEventType {
   DISPUTE_RESOLVED
 }
 
+model User {
+  id                 String            @id @default(cuid())
+  email              String            @unique
+  passwordHash       String
+  role               UserRole
+  displayName        String
+  phoneNumberMasked  String?
+  phoneHash          String?
+  custodialAccountId String?           @unique
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  custodialAccount   CustodialAccount? @relation(fields: [custodialAccountId], references: [id])
+  buyerEscrows       Escrow[]          @relation("BuyerUser")
+  sellerEscrows      Escrow[]          @relation("SellerUser")
+
+  @@index([role])
+  @@map("users")
+}
+
 model CustodialAccount {
   id                   String        @id @default(cuid())
   role                 CustodialRole
@@ -63,6 +89,7 @@ model CustodialAccount {
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
 
+  user                 User?
   buyerEscrows         Escrow[]      @relation("BuyerCustodial")
   sellerEscrows        Escrow[]      @relation("SellerCustodial")
 
@@ -72,9 +99,12 @@ model CustodialAccount {
 model Escrow {
   id                String            @id @default(cuid())
   tradeReference    String            @unique
-  commodity         String
-  quantityKg        Float
+  category          String            @default("PHYSICAL_GOODS")
+  itemTitle         String            @map("commodity")
+  quantity          Float             @default(1) @map("quantityKg")
   agreementHash     String            @unique
+  buyerUserId       String?
+  sellerUserId      String?
   buyerCustodialId  String
   sellerCustodialId String
   buyerPhoneMasked  String
@@ -95,6 +125,8 @@ model Escrow {
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
+  buyerUser         User?             @relation("BuyerUser", fields: [buyerUserId], references: [id])
+  sellerUser        User?             @relation("SellerUser", fields: [sellerUserId], references: [id])
   buyerCustodial    CustodialAccount  @relation("BuyerCustodial", fields: [buyerCustodialId], references: [id])
   sellerCustodial   CustodialAccount  @relation("SellerCustodial", fields: [sellerCustodialId], references: [id])
   orderEvents       OrderEvent[]
@@ -103,6 +135,8 @@ model Escrow {
   traceLogs         TraceLog[]
 
   @@index([status, timeoutSlot])
+  @@index([buyerUserId])
+  @@index([sellerUserId])
   @@map("escrows")
 }
 

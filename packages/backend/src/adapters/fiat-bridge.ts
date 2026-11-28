@@ -51,12 +51,32 @@ export class PretiumAdapter implements FiatBridge {
   private readonly baseUrl: string;
   private readonly apiKey: string;
   private readonly webhookSecret: string;
+  private readonly checkoutKey: string;
+  private readonly chain: string;
+  private readonly asset: string;
 
-  constructor(config?: { baseUrl?: string; apiKey?: string; webhookSecret?: string }) {
-    const env = getEnv();
-    this.baseUrl = (config?.baseUrl ?? env.PRETIUM_BASE_URL).replace(/\/$/, "");
-    this.apiKey = config?.apiKey ?? env.PRETIUM_API_KEY;
-    this.webhookSecret = config?.webhookSecret ?? env.PRETIUM_WEBHOOK_SECRET;
+  constructor(config?: {
+    baseUrl?: string;
+    apiKey?: string;
+    webhookSecret?: string;
+    checkoutKey?: string;
+    chain?: string;
+    asset?: string;
+  }) {
+    const needsEnv = !config?.baseUrl || !config?.apiKey || !config?.webhookSecret;
+    const env = needsEnv ? getEnv() : null;
+    this.baseUrl = (config?.baseUrl ?? env!.PRETIUM_BASE_URL).replace(/\/$/, "");
+    this.apiKey = config?.apiKey ?? env!.PRETIUM_API_KEY;
+    const configuredWebhookSecret = env
+      ? env.PRETIUM_WEBHOOK_SECRET &&
+        !env.PRETIUM_WEBHOOK_SECRET.startsWith("REPLACE_WITH_")
+        ? env.PRETIUM_WEBHOOK_SECRET
+        : env.PRETIUM_SECRET_KEY
+      : "";
+    this.webhookSecret = config?.webhookSecret ?? configuredWebhookSecret;
+    this.checkoutKey = config?.checkoutKey ?? env?.PRETIUM_CHECKOUT_KEY ?? "";
+    this.chain = (config?.chain ?? env?.PRETIUM_CHAIN ?? "SOLANA").toUpperCase();
+    this.asset = (config?.asset ?? env?.PRETIUM_ASSET ?? "USDC").toUpperCase();
   }
 
   async onramp(req: OnrampRequest): Promise<FiatBridgeResult> {
@@ -75,8 +95,9 @@ export class PretiumAdapter implements FiatBridge {
       mobile_network: "Safaricom",
       phone_number: msisdn,
       amount_kes: req.amountKes,
-      settlement_asset: "USDC",
-      settlement_chain: "SOLANA",
+      settlement_asset: this.asset,
+      settlement_chain: this.chain,
+      checkout_key: this.checkoutKey || undefined,
       external_reference: req.tradeReference,
       callback_url: `${req.callbackUrl}/onramp-success`,
       metadata: {
@@ -114,8 +135,8 @@ export class PretiumAdapter implements FiatBridge {
     }>("/v1/offramp/mpesa-b2c", {
       mobile_network: "Safaricom",
       phone_number: msisdn,
-      source_asset: "USDC",
-      source_chain: "SOLANA",
+      source_asset: this.asset,
+      source_chain: this.chain,
       amount_usdc: usdcDecimal,
       expected_amount_kes: req.expectedAmountKes,
       external_reference: `${req.tradeReference}-${req.reason}`,

@@ -7,6 +7,8 @@ export type EscrowStatus =
   | "DISPUTED"
   | "FAILED";
 
+export type EscrowCategory = "PHYSICAL_GOODS" | "DIGITAL_SERVICE" | "PEER_TO_PEER";
+
 export type FiatDirection = "ONRAMP" | "OFFRAMP";
 export type FiatProviderStatus = "PENDING" | "PROCESSING" | "SUCCEEDED" | "FAILED";
 export type CommitmentStatus = "SUBMITTED" | "PROCESSED" | "CONFIRMED" | "FINALIZED" | "FAILED";
@@ -58,8 +60,9 @@ export interface TraceLogRecord {
 export interface EscrowRecord {
   id: string;
   tradeReference: string;
-  commodity: string;
-  quantityKg: number;
+  category: EscrowCategory | string;
+  itemTitle: string;
+  quantity: number;
   agreementHash: string;
   buyerPhoneMasked: string;
   sellerPhoneMasked: string;

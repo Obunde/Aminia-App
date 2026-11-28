@@ -35,16 +35,22 @@ export function computeAgreementHash(params: {
   tradeReference: string;
   buyerExternalRef: string;
   sellerExternalRef: string;
-  commodity: string;
-  quantityKg: number;
+  itemTitle?: string;
+  commodity?: string;
+  quantity?: number;
+  quantityKg?: number;
+  category?: string;
   amountUsdcMicro: bigint;
 }): { hex: string; bytes: Uint8Array } {
+  const normalizedTitle = (params.itemTitle ?? params.commodity ?? "").trim().toLowerCase();
+  const normalizedQty = Number((params.quantity ?? params.quantityKg ?? 1).toFixed(3));
   const canonical = JSON.stringify({
     tradeReference: params.tradeReference,
     buyerExternalRef: params.buyerExternalRef,
     sellerExternalRef: params.sellerExternalRef,
-    commodity: params.commodity.trim().toLowerCase(),
-    quantityKg: Number(params.quantityKg.toFixed(3)),
+    category: (params.category ?? "PHYSICAL_GOODS").trim().toUpperCase(),
+    itemTitle: normalizedTitle,
+    quantity: normalizedQty,
     amountUsdcMicro: params.amountUsdcMicro.toString(),
   });
   const digest = createHash("sha256").update(canonical).digest();

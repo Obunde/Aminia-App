@@ -1,8 +1,11 @@
 node_modules/
 build/
 dist/
+target/
+.next/
 coverage/
 .DS_Store
 *.log
 .env*
 !.env.example
+*-keypair.json

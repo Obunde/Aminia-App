@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EscrowStatus {
+  PENDING_FUNDING
+  INITIALIZED
+  GOODS_RELEASED
+  COMPLETED
+  REFUNDED
+  DISPUTED
+  FAILED
+}
+
+enum FiatDirection {
+  ONRAMP
+  OFFRAMP
+}
+
+enum FiatProviderStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+}
+
+enum CustodialRole {
+  BUYER
+  SELLER
+  TREASURY
+  ADMIN
+}
+
+enum CommitmentStatus {
+  SUBMITTED
+  PROCESSED
+  CONFIRMED
+  FINALIZED
+  FAILED
+}
+
+enum TraceEventType {
+  FUNDS_LOCKED
+  GOODS_RELEASED
+  RECEIPT_CONFIRMED
+  REFUNDED
+  FORCE_RELEASED
+  DISPUTED
+  DISPUTE_RESOLVED
+}
+
+model CustodialAccount {
+  id                   String        @id @default(cuid())
+  role                 CustodialRole
+  externalRef          String        @unique
+  solanaPubkey         String        @unique
+  encryptedKeyMaterial String
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  buyerEscrows         Escrow[]      @relation("BuyerCustodial")
+  sellerEscrows        Escrow[]      @relation("SellerCustodial")
+
+  @@map("custodial_accounts")
+}
+
+model Escrow {
+  id                String            @id @default(cuid())
+  tradeReference    String            @unique
+  commodity         String
+  quantityKg        Float
+  agreementHash     String            @unique
+  buyerCustodialId  String
+  sellerCustodialId String
+  buyerPhoneMasked  String
+  sellerPhoneMasked String
+  buyerPhoneHash    String
+  sellerPhoneHash   String
+  amountKes         Decimal           @db.Decimal(14, 2)
+  amountUsdcMicro   BigInt
+  exchangeRate      Decimal           @db.Decimal(10, 4)
+  status            EscrowStatus      @default(PENDING_FUNDING)
+  escrowPda         String            @unique
+  tokenReservesPda  String            @unique
+  goodsReleasedAt   DateTime?
+  buyerConfirmedAt  DateTime?
+  timeoutSlot       BigInt
+  disputeReason     String?
+  resolutionNote    String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  buyerCustodial    CustodialAccount  @relation("BuyerCustodial", fields: [buyerCustodialId], references: [id])
+  sellerCustodial   CustodialAccount  @relation("SellerCustodial", fields: [sellerCustodialId], references: [id])
+  orderEvents       OrderEvent[]
+  fiatTransactions  FiatTransaction[]
+  transactions      Transaction[]
+  traceLogs         TraceLog[]
+
+  @@index([status, timeoutSlot])
+  @@map("escrows")
+}
+
+model OrderEvent {
+  id        String   @id @default(cuid())
+  escrowId  String
+  eventType String
+  actorRole String
+  payload   Json
+  createdAt DateTime @default(now())
+
+  escrow    Escrow   @relation(fields: [escrowId], references: [id], onDelete: Cascade)
+
+  @@index([escrowId, createdAt])
+  @@map("order_events")
+}
+
+model FiatTransaction {
+  id                String             @id @default(cuid())
+  escrowId          String
+  direction         FiatDirection
+  referenceCode     String             @unique
+  providerStatus    FiatProviderStatus @default(PENDING)
+  amountKes         Decimal            @db.Decimal(14, 2)
+  amountUsdcMicro   BigInt
+  phoneNumberMasked String
+  mpesaReceipt      String?
+  failureReason     String?
+  rawPayloadHash    String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  escrow            Escrow             @relation(fields: [escrowId], references: [id], onDelete: Cascade)
+
+  @@index([escrowId, direction])
+  @@map("fiat_transactions")
+}
+
+model Transaction {
+  id               String           @id @default(cuid())
+  escrowId         String
+  signature        String           @unique
+  commitmentStatus CommitmentStatus @default(SUBMITTED)
+  instructionName  String
+  feePayer         String
+  koraFeePaidMicro BigInt           @default(0)
+  slot             BigInt?
+  errorCode        String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  escrow           Escrow           @relation(fields: [escrowId], references: [id], onDelete: Cascade)
+
+  @@index([escrowId, instructionName])
+  @@map("transactions")
+}
+
+model TraceLog {
+  id        String         @id @default(cuid())
+  escrowId  String
+  eventType TraceEventType
+  actorRole String
+  summary   String
+  metadata  Json?
+  createdAt DateTime       @default(now())
+
+  escrow    Escrow         @relation(fields: [escrowId], references: [id], onDelete: Cascade)
+
+  @@index([escrowId, createdAt])
+  @@map("trace_logs")
+}
+
+model IdempotencyRecord {
+  key          String   @id
+  method       String
+  path         String
+  requestHash  String
+  statusCode   Int?
+  responseBody Json?
+  lockedUntil  DateTime
+  createdAt    DateTime @default(now())
+
+  @@map("idempotency_records")
+}

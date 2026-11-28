@@ -1,0 +1,6 @@
+{
+  "name": "AMINIA",
+  "description": "Standalone Solana-based two-party agricultural settlement and escrow platform with Pretium M-Pesa rails and Kora fee abstraction.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

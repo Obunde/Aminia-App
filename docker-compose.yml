@@ -1,0 +1,58 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: aminia-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-aminia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aminia_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-aminia_settlement}
+    ports:
+      - "5432:5432"
+    volumes:
+      - aminia_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-aminia} -d ${POSTGRES_DB:-aminia_settlement}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: aminia-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - aminia_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  kora:
+    image: ghcr.io/solana-foundation/kora:latest
+    container_name: aminia-kora
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      RPC_URL: ${SOLANA_RPC_URL:-https://api.devnet.solana.com}
+      KORA_PRIVATE_KEY: ${KORA_FEE_PAYER_SECRET:-}
+      KORA_PORT: "8080"
+      REDIS_URL: "redis://redis:6379"
+      RUST_LOG: "info"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./packages/backend/kora.toml:/app/kora.toml:ro
+    command: ["rpc", "--config", "/app/kora.toml"]
+
+volumes:
+  aminia_pgdata:
+  aminia_redisdata:

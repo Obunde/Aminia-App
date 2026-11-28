@@ -2,7 +2,7 @@
 rate_limit = 100
 
 [kora.auth]
-enabled = false
+api_key = "env:KORA_API_KEY"
 
 [kora.enabled_methods]
 liveness = true
@@ -28,3 +28,4 @@ allowed_tokens = [
 allowed_spl_paid_tokens = [
   "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
 ]
+disallowed_accounts = []
